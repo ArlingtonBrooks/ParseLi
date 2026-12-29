@@ -34,6 +34,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map> //std::unordered_map
+#include <unordered_set>
 
 /** @namespace ParseLi 
  * @brief The namespace encompassing the ParseLi functions
@@ -63,7 +64,6 @@ bool ReadConfig(std::istream &f_in, Dict* D, bool Debug =false);
  * This class creates a set of unordered maps which translate a `std::string` key
  * 	into `double`, `int`, or `std::string` values read from an input
  *	configuration file.  
- * @todo It may be beneficial to add separate maps for value enforcement.
  * @{
 */
 class Dict
@@ -71,6 +71,11 @@ class Dict
 	std::unordered_map<std::string,std::string> StringMap;  ///<Dictionary containing strings
 	std::unordered_map<std::string,double> DoubleMap;       ///<Dictionary containing doubles
 	std::unordered_map<std::string,int> IntMap;             ///<Dictionary containing ints
+	std::unordered_set<std::string> EnforcedStrings;        ///<Keys protected in StringMap
+
+	friend bool ReadConfig(std::istream &, Dict *, bool);
+	bool EnforceString(std::string const &key, std::string const &value);
+	void CheckEnforcement(std::string const &key, std::string const &value) const;
 
 	/** @brief Thread access controller */
 	mutable std::mutex DictMutex;
@@ -94,6 +99,7 @@ class Dict
 		StringMap(D.StringMap),
 		DoubleMap(D.DoubleMap),
 		IntMap(D.IntMap),
+		EnforcedStrings(D.EnforcedStrings),
 		DictMutex(),
 		Filename(D.Filename) {}
 	
@@ -104,10 +110,11 @@ class Dict
 			//Lock both mutexes when ready
 			std::lock(DictMutex,D.DictMutex);
 			std::lock_guard<std::mutex> L_local(DictMutex, std::adopt_lock);
-			std::lock_guard<std::mutex> L_D(DictMutex, std::adopt_lock);
+			std::lock_guard<std::mutex> L_D(D.DictMutex, std::adopt_lock);
 			StringMap = D.StringMap;
 			DoubleMap = D.DoubleMap;
 			IntMap = D.IntMap;
+			EnforcedStrings = D.EnforcedStrings;
 			Filename = D.Filename;
 		}
 		return *this;
@@ -117,21 +124,21 @@ class Dict
 	bool add(std::string const &key, double val);
 	/** @overload bool add(std::string key, int val); */
 	bool add(std::string const &key, int val);
-	/** @overload bool add(std::string key, std::string val); */
+	/** @brief Returns true for a new string or an exact repeat of an enforced string. */
 	bool add(std::string const &key, std::string const &val);
 
 	/** @brief Add a `double` to the dictionary map, overwrite if it already exists */
 	void set(std::string const &key, double val);
 	/** @overload bool add(std::string key, int val); */
 	void set(std::string const &key, int val);
-	/** @overload bool add(std::string key, std::string val); */
+	/** @brief Set a string. Throws std::invalid_argument on an enforcement conflict. */
 	void set(std::string const &key, std::string const &val);
 
 	/** @brief Add a `double` to the dictionary map, overwrite if it already exists */
 	void try_set(std::string const &key, double val);
 	/** @overload bool add(std::string key, int val); */
 	void try_set(std::string const &key, int val);
-	/** @overload bool add(std::string key, std::string val); */
+	/** @brief Set a missing string. Throws std::invalid_argument on an enforcement conflict. */
 	void try_set(std::string const &key, std::string const &val);
 
 	/** @brief Get the double corresponding to `key` */

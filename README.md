@@ -39,16 +39,24 @@ Using the `include` keyword, you can specify a filename to be loaded in addition
 Example: <br>
 >    include Somefile
 
-Note that the filename must not contain any spaces.
+The filename must not contain spaces. If `ReadConfig` returns `false` for an included file, the calling `ReadConfig` stops and returns `false` too.
 
 ### ENFORCING A VALUE
-In tandem with `include`, there is a keyword for `enforce` so that `include`d files can be made to match certain parameters.  This is especially useful if an `include`d file only applies to certain conditions on the selected input file and any other condition will cause problems.  <br>
-Using `enforce` creates a string type object, so if you intend to enforce a `double`, it must be specified twice: once as a double, and once as an `enforce`.  The same applies to integers.  <br>
-Example: <br>
->    enforce SomeImportantProperty1 5 #this will not create an integer object <br>
->    enforce SomeImportantProperty2 SomeString
-<br>
-Currently enforcement does not work as intended and does not protect against future values overwriting current values.  This is not a high priority to be fixed, however.  
+Use `enforce KEY VALUE` or `ENFORCE KEY VALUE` to set and protect a string in a `Dict`. Both the key and the value are required. If the string already exists, its value must match exactly, including case.
+
+```text
+enforce BOUNDARIES FREE
+include Vacuum.in
+BOUNDARIES FREE
+```
+
+The included file can repeat `enforce BOUNDARIES FREE`, and the last line also succeeds. A conflicting string definition such as `BOUNDARIES WALL` or `enforce BOUNDARIES WALL` makes `ReadConfig` stop and return `false`. The dictionary keeps the original value and any earlier changes. Protection carries over to later reads into the same dictionary and to copies made by construction or assignment.
+
+Enforcement applies only to strings. For example, `enforce LIMIT 5` stores the string `"5"`. An integer or double named `LIMIT` is stored separately and can still change.
+
+For a protected string, `Dict::add` returns `true` for an exact repeat and `false` for a conflict. `Dict::set` and `Dict::try_set` accept an exact repeat and throw `std::invalid_argument` on a conflict. All three leave the protected value intact.
+
+For ordinary strings, duplicate definitions in input keep the first value. A duplicate `add` returns `false`, `try_set` keeps the existing value, and `set` replaces it.
 
 ### PRINTING A WARNING
 You may print a warning to the user using the `WARNING` keyword, which will simply print the rest of the line.  

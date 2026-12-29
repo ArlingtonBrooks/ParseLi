@@ -55,6 +55,23 @@ bool StringsEqualIgnoreCase(std::string const &S1, std::string const &S2)
 }
 
 inline namespace V_0_0_4 {
+bool Dict::EnforceString(std::string const &key, std::string const &value)
+{
+	std::lock_guard<std::mutex> lock(DictMutex);
+	const auto entry = StringMap.emplace(key, value).first;
+	if (entry->second != value)
+		return false;
+	EnforcedStrings.insert(key);
+	return true;
+}
+
+// Called by the string setters with DictMutex held.
+void Dict::CheckEnforcement(std::string const &key, std::string const &value) const
+{
+	if (EnforcedStrings.count(key) && StringMap.at(key) != value)
+		throw std::invalid_argument("Conflicting value for enforced string " + key);
+}
+
 /**
  * @param key Lookup value corresponding to `val`
  * @param val Value added with key `key`
@@ -77,6 +94,8 @@ bool Dict::add(std::string const &Key, int value)
 bool Dict::add(std::string const &Key, std::string const &value)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (EnforcedStrings.count(Key))
+		return StringMap.at(Key) == value;
 	return StringMap.emplace(Key,value).second;
 }
 
@@ -101,6 +120,7 @@ void Dict::set(std::string const &Key, int value)
 void Dict::set(std::string const &Key, std::string const &value)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	CheckEnforcement(Key,value);
 	StringMap[Key] = value;
 }
 
@@ -127,6 +147,7 @@ void Dict::try_set(std::string const &Key, int value)
 void Dict::try_set(std::string const &Key, std::string const &value)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	CheckEnforcement(Key,value);
 	if (!CheckString(Key))
 		StringMap[Key] = value;
 }
@@ -373,7 +394,13 @@ static bool StoreValue(Dict* D, std::string VarName, std::string const &VarVal, 
 	bool ValCheck[3] {0,0,0}; //int, double, string;
 	GetValueType(ValCheck,VarVal);
 	if (ValCheck[2]) { //String add
-		D->add(VarName,VarVal);
+		// Ordinary duplicates keep the first value. Only enforcement conflicts fail.
+		try {
+			D->try_set(VarName,VarVal);
+		} catch (const std::invalid_argument &e) {
+			cerr << e.what() << " on line " << ln << endl;
+			return false;
+		}
 		if (Debug) cerr << "String added: " << VarName << ": " << VarVal << endl;
 	} else if (ValCheck[1]) { //(double) float add
 		try {D->add(VarName,std::stod(VarVal.c_str()));}
@@ -402,46 +429,11 @@ static bool StoreValue(Dict* D, std::string VarName, std::string const &VarVal, 
 }
 
 /**
- * @brief Enforces the value of a string (with some limitations)
- * @param filename      Name of file being loaded
- * @param D             Dictionary where information is loaded to
- * @param siter         Current string iterator position (incremented to end of word)
- * @param VarVal        Name of enforced variable being tested
- * @param LineData      Current line being parsed
- * @returns `true` if enforced value is satisfied (or has been added to dictionary)
- * @returns `false` if enforcement is violated by a prior definition
- */
-static bool ValueEnforcer(const char* filename, Dict* D, int &siter, std::string &VarVal, std::string &LineData) {
-	siter++;
-	std::string Enforcer = VarVal;
-	std::string EnforceVal;
-	if (D->CheckString(Enforcer)) { //If enforcing a value, check if it is identical
-		while (LineData[siter] != '\n' && LineData[siter] != '\t' && LineData[siter] != '#' && LineData[siter] != '\0' && LineData[siter] != ' ') {
-			EnforceVal += LineData[siter];
-			siter++;
-		}
-		if (EnforceVal.compare(D->GetString(Enforcer)) != 0) {
-			std::cerr << "Error enforcing " << Enforcer << " in filename " << filename; 
-			std::cerr << ": value mismatch (" << EnforceVal << " vs " << D->GetString(Enforcer) << ")" << std::endl;
-			return false;
-		}
-	} else {
-		while (LineData[siter] != '\n' && LineData[siter] != '\t' && LineData[siter] != '#' && LineData[siter] != '\0' && LineData[siter] != ' ') {
-			EnforceVal += LineData[siter];
-			siter++;
-		}
-		D->add(Enforcer,EnforceVal);
-	}
-	return true;
-}
-
-/**
  * @brief Handles a set of input data
  * @param filename      Name of file being loaded
  * @param Buffer        Raw line data buffer
  * @param ln            Line number
  * @param D             Dictionary where information is loaded to
- * @param siter         Current string iterator position (incremented to end of word)
  * @param VarName       Name of variable being handled
  * @param VarVal        Value of variable being handled
  * @param LineData      Current line being parsed
@@ -449,7 +441,7 @@ static bool ValueEnforcer(const char* filename, Dict* D, int &siter, std::string
  * @returns `true` if line data was handled successfully
  * @returns `false` if something went wrong (outputs to std::cerr)
  */
-static bool ValueHandler(const char* filename, const char* Buffer, int &ln, Dict* D, int &siter, std::string &VarName, std::string &VarVal, std::string &LineData, bool Debug = false) 
+static bool ValueHandler(const char* filename, const char* Buffer, int &ln, Dict* D, std::string &VarName, std::string &VarVal, std::string &LineData, bool Debug = false)
 {
 	using std::cerr, std::endl;
 	//Include handler (THIS DOES NOT DETECT RECURSION)
@@ -459,8 +451,7 @@ static bool ValueHandler(const char* filename, const char* Buffer, int &ln, Dict
 			cerr << "Error in file include: Filename " << VarVal << " cannot include itself (line " << ln << ")" << endl;
 			return true;
 		}
-		ReadConfig(VarVal.c_str(),D,Debug);
-		return true;
+		return ReadConfig(VarVal.c_str(),D,Debug);
 	} 
 	//Warning handler
 	if (VarName.compare("WARNING") == 0 || VarName.compare("warning") == 0) {
@@ -469,14 +460,6 @@ static bool ValueHandler(const char* filename, const char* Buffer, int &ln, Dict
 		return true;
 	}
 	
-	//Enforcement handler (only handles strings)
-	if (VarName.compare("enforce") == 0 || VarName.compare("ENFORCE") == 0) {
-		bool EnforceSuccess = ValueEnforcer(filename, D, siter, VarVal, LineData);
-		if (EnforceSuccess)
-			return true;
-		else
-			return false;
-	}
 	//Store in dictionary
 	if (!StoreValue(D,VarName,VarVal,ln,Buffer,Debug))
 		return false;
@@ -494,12 +477,8 @@ static bool ValueHandler(const char* filename, const char* Buffer, int &ln, Dict
  * @note The following code block represents an example input file
  * 	which will produce a collection of `int`s, `double`s, and
  *	`std::string`s.
- * @note Enforcement handling only checks that the variable has not been 
- * 	differently defined prior to the `ENFORCE` call.  If the variable
- *	is defined afterwards, it is overwritten.  
- *	This could be mitigated by adding a separate dictionary for all
- *	enforced values.
- * @note Enforcement only applies to 'std::string' types.
+ * @note ENFORCE checks prior string definitions and protects the string
+ *       against conflicting writes, including those in included files.
  * @warning The `include` keyword does not have recursion detection.
  * @note Example inputs:
  * @code{.unparsed}
@@ -569,7 +548,8 @@ bool ReadConfig(std::istream &f_in, Dict* D, bool Debug /*=false*/)
 			cerr << "Characters in buffer: " << endl << Buffer << endl;
 			return false;
 		}
-		if (f_in.eof())
+		// A final line without a newline can still contain a definition.
+		if (f_in.eof() && f_in.gcount() == 0)
 			break;
 
 		if (Debug) cerr << "(" << ln << "): " << Buffer << endl;
@@ -589,12 +569,24 @@ bool ReadConfig(std::istream &f_in, Dict* D, bool Debug /*=false*/)
 		
 		//Read variable value
 		if (!SkipStringWhitespace(LineData,siter)) {
-			cerr << "Reached end of line " << ln << "while parsing variable: " << LineData << endl;
+			cerr << "Reached end of line " << ln << " while parsing variable: " << LineData << endl;
 			return false;
 		}
 		VarVal = ReadValue(LineData,siter);
 		
-		if (!ValueHandler(filename, Buffer, ln, D, siter, VarName, VarVal, LineData, Debug))
+		if (VarName == "enforce" || VarName == "ENFORCE") {
+			// VarVal is the key. Read the required third token as a string.
+			if (!SkipStringWhitespace(LineData,siter)) {
+				cerr << "Missing enforced value for " << VarVal << " on line " << ln << endl;
+				return false;
+			}
+			if (!D->EnforceString(VarVal,ReadValue(LineData,siter))) {
+				cerr << "Conflicting value for enforced string " << VarVal << " on line " << ln << endl;
+				return false;
+			}
+			continue;
+		}
+		if (!ValueHandler(filename, Buffer, ln, D, VarName, VarVal, LineData, Debug))
 			return false;
 	}
 	if (Debug) cerr << "Completed parsing (streamed input)" << endl;

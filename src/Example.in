@@ -16,10 +16,7 @@ WARNING This file is just for demonstration purposes.
 #1) the 'enforce' keyword
 #2) the property being enforced
 #3) what value is being enforced (NOTE: STRING ONLY)
-# 'enforce' can be overwritten by variables
-# 	defined after the 'enforce' keyword,
-#	so care should be taken to order this
-#	correctly.
+# Later string definitions, including those in Vacuum.in, must match exactly.
 #BOUNDARIES TEST
 enforce BOUNDARIES FREE
 include Vacuum.in
