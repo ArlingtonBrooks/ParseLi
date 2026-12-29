@@ -45,7 +45,7 @@ namespace ParseLi {
  */
 bool StringsEqualIgnoreCase(std::string const &S1, std::string const &S2);
 
-inline namespace V_0_0_4 {
+inline namespace V_0_0_5 {
 class Dict;
 /**
  * @brief Reads a configuration file into a Dict pointer
@@ -55,7 +55,7 @@ bool ReadConfig(const char* filename, Dict* D, bool Debug = false);
 /**
  * @brief Reads from any input stream (istream) into a Dict pointer
 */
-bool ReadConfig(std::istream &f_in, Dict* D, bool Debug =false);
+bool ReadConfig(std::istream &f_in, Dict* D, bool Debug = false);
 
 /** @class Dict
  * @brief A class contining information loaded from a configuration file
@@ -71,6 +71,7 @@ class Dict
 	std::unordered_map<std::string,std::string> StringMap;  ///<Dictionary containing strings
 	std::unordered_map<std::string,double> DoubleMap;       ///<Dictionary containing doubles
 	std::unordered_map<std::string,int> IntMap;             ///<Dictionary containing ints
+	std::unordered_map<std::string,int> EnforcementMap;     ///<Dictionary containing enforced values
 
 	/** @brief Thread access controller */
 	mutable std::mutex DictMutex;
@@ -83,6 +84,7 @@ class Dict
 		StringMap(0),
 		DoubleMap(0),
 		IntMap(0),
+		EnforcementMap(0),
 		DictMutex()
 	{
 		ReadConfig(Filename_.c_str(),this);
@@ -94,6 +96,7 @@ class Dict
 		StringMap(D.StringMap),
 		DoubleMap(D.DoubleMap),
 		IntMap(D.IntMap),
+		EnforcementMap(D.EnforcementMap),
 		DictMutex(),
 		Filename(D.Filename) {}
 	
@@ -103,36 +106,37 @@ class Dict
 		if (this != &D) {
 			//Lock both mutexes when ready
 			std::lock(DictMutex,D.DictMutex);
-			std::lock_guard<std::mutex> L_local(DictMutex, std::adopt_lock);
-			std::lock_guard<std::mutex> L_D(DictMutex, std::adopt_lock);
+			std::lock_guard<std::mutex> local_lock(DictMutex, std::adopt_lock);
+			std::lock_guard<std::mutex> other_lock(D.DictMutex, std::adopt_lock);
 			StringMap = D.StringMap;
 			DoubleMap = D.DoubleMap;
 			IntMap = D.IntMap;
+			EnforcementMap = D.EnforcementMap;
 			Filename = D.Filename;
 		}
 		return *this;
 	}
 	
 	/** @brief Add a `double` to the dictionary map */
-	bool add(std::string const &key, double val);
+	bool add(std::string const &key, double val, bool enforcing);
 	/** @overload bool add(std::string key, int val); */
-	bool add(std::string const &key, int val);
+	bool add(std::string const &key, int val, bool enforcing);
 	/** @overload bool add(std::string key, std::string val); */
-	bool add(std::string const &key, std::string const &val);
+	bool add(std::string const &key, std::string const &val, bool enforcing);
 
 	/** @brief Add a `double` to the dictionary map, overwrite if it already exists */
-	void set(std::string const &key, double val);
+	void set(std::string const &key, double val, bool enforcing);
 	/** @overload bool add(std::string key, int val); */
-	void set(std::string const &key, int val);
+	void set(std::string const &key, int val, bool enforcing);
 	/** @overload bool add(std::string key, std::string val); */
-	void set(std::string const &key, std::string const &val);
+	void set(std::string const &key, std::string const &val, bool enforcing);
 
 	/** @brief Add a `double` to the dictionary map, overwrite if it already exists */
-	void try_set(std::string const &key, double val);
+	void try_set(std::string const &key, double val, bool enforcing);
 	/** @overload bool add(std::string key, int val); */
-	void try_set(std::string const &key, int val);
+	void try_set(std::string const &key, int val, bool enforcing);
 	/** @overload bool add(std::string key, std::string val); */
-	void try_set(std::string const &key, std::string const &val);
+	void try_set(std::string const &key, std::string const &val, bool enforcing);
 
 	/** @brief Get the double corresponding to `key` */
 	double GetDouble(std::string const &key) const;
@@ -149,6 +153,11 @@ class Dict
 	bool CheckInt(std::string const &key) const;
 	/** @brief Check if `key` exists in `std::string`s map */
 	bool CheckString(std::string const &key) const;
+	/** @brief Check if `key` exists anywhere */
+	bool CheckKey(std::string const &key) const;
+
+	/** @brief Check if `key` is enforced */
+	bool GetEnforce(std::string const &key) const;
 
 	/** @brief Prints information about loaded dictionary to stdout */
 	void Dump() const;

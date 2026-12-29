@@ -20,6 +20,7 @@ int main(int argc, char** argv)
 	
 	ParseLi::ReadConfig(fname,&D,false);
 	D.Dump();
+	std::cout << "\n\n\n\n";
 	
 	//Example of read operation (returns defaults if values are not found)
 	//Set CFL number to value provided; otherwise default to 0.5
@@ -59,6 +60,7 @@ int main(int argc, char** argv)
 	//Another file input
 	ParseLi::Dict D3;
 	std::ifstream I1("Example.in");
+	std::cout << "\n\n\n\n";
 	ParseLi::ReadConfig(I1,&D3,false);
 	D3.Dump();
 }

@@ -33,9 +33,11 @@ AVSTATE   FALSE
 DEBUG     FALSE
 BOOL      FALSE
 
-TMX 10.01
+enforce TMX 10.01
 XMN -1.0
 XMX 1.0
+enforce XMX 5.0 #Overwriute XMX
+XMX 20.0
 NCELL 250 #CB point: 500 #BB point: 250 #AB point: 150
 
 #Optimization limits

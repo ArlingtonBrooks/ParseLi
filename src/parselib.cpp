@@ -54,29 +54,80 @@ bool StringsEqualIgnoreCase(std::string const &S1, std::string const &S2)
 	return true;
 }
 
-inline namespace V_0_0_4 {
+inline namespace V_0_0_5 {
 /**
  * @param key Lookup value corresponding to `val`
  * @param val Value added with key `key`
  * @return `True` if successful, `False` otherwise
 */
-bool Dict::add(std::string const &Key, double value)
+bool Dict::add(std::string const &Key, double value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckDouble(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (DoubleMap[Key] != value) {
+				if (GetEnforce(Key)) {
+					std::cerr << "Value is mismatched: " << value << " vs " << DoubleMap[Key] << "\n";
+					if (enforce)
+						throw std::runtime_error("Attempted to set enforced value twice\n");
+				}
+			}
+		}
+		EnforcementMap[Key] |= enforce;
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	return DoubleMap.emplace(Key,value).second;
 }
 
 //integer overload for Dict::add
-bool Dict::add(std::string const &Key, int value)
+bool Dict::add(std::string const &Key, int value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckInt(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (IntMap[Key] != value) {
+				if (GetEnforce(Key)) {
+					std::cerr << "Value is mismatched: " << value << " vs " << IntMap[Key] << "\n";
+					if (enforce)
+						throw std::runtime_error("Attempted to set enforced value twice\n");
+				}
+			}
+		}
+		EnforcementMap[Key] |= enforce;
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	return IntMap.emplace(Key,value).second;
 }
 
 //std::string overload for Dict::add
-bool Dict::add(std::string const &Key, std::string const &value)
+bool Dict::add(std::string const &Key, std::string const &value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckString(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (StringMap[Key] != value) {
+				if (GetEnforce(Key)) {
+					std::cerr << "Value is mismatched: " << value << " vs " << StringMap[Key] << "\n";
+					if (enforce)
+						throw std::runtime_error("Attempted to set enforced value twice\n");
+				}
+			}
+		}
+		EnforcementMap[Key] |= enforce;
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	return StringMap.emplace(Key,value).second;
 }
 
@@ -84,23 +135,80 @@ bool Dict::add(std::string const &Key, std::string const &value)
  * @param key Lookup value corresponding to `val`
  * @param val Value set with key `key`
 */
-void Dict::set(std::string const &Key, double value)
+void Dict::set(std::string const &Key, double value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckDouble(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (DoubleMap[Key] != value) {
+				if (GetEnforce(Key)) {
+					std::cerr << "Value is mismatched: " << value << " vs " << DoubleMap[Key] << "\n";
+					if (enforce)
+						throw std::runtime_error("Attempted to set enforced value twice\n");
+					else
+						return;
+				}
+			}
+		}
+		EnforcementMap[Key] |= enforce;
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	DoubleMap[Key] = value;
 }
 
 //integer overload for Dict::set
-void Dict::set(std::string const &Key, int value)
+void Dict::set(std::string const &Key, int value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckInt(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (IntMap[Key] != value) {
+				if (GetEnforce(Key)) {
+					std::cerr << "Value is mismatched: " << value << " vs " << IntMap[Key] << "\n";
+					if (enforce)
+						throw std::runtime_error("Attempted to set enforced value twice\n");
+					else
+						return;
+				}
+			}
+		}
+		EnforcementMap[Key] |= enforce;
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	IntMap[Key] = value;
 }
 
 //std::string overload for Dict::set
-void Dict::set(std::string const &Key, std::string const &value)
+void Dict::set(std::string const &Key, std::string const &value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckString(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (StringMap[Key] != value) {
+				if (enforce && GetEnforce(Key)) {
+					std::cerr << "Value is mismatched: " << value << " vs " << StringMap[Key] << "\n";
+					if (enforce)
+						throw std::runtime_error("Attempted to set enforced value twice\n");
+					else
+						return;
+				}
+			}
+		}
+		EnforcementMap[Key] |= enforce;
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	StringMap[Key] = value;
 }
 
@@ -108,25 +216,61 @@ void Dict::set(std::string const &Key, std::string const &value)
  * @param key Lookup value corresponding to `val`
  * @param val Value set with key `key`
 */
-void Dict::try_set(std::string const &Key, double value)
+void Dict::try_set(std::string const &Key, double value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckDouble(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (GetEnforce(Key)) {
+				return;
+			}
+		}
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	if (!CheckDouble(Key))
 		DoubleMap[Key] = value;
 }
 
 //integer overload for Dict::try_set
-void Dict::try_set(std::string const &Key, int value)
+void Dict::try_set(std::string const &Key, int value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckInt(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (GetEnforce(Key)) {
+				return;
+			}
+		}
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	if (!CheckInt(Key))
 		IntMap[Key] = value;
 }
 
 //std::string overload for Dict::try_set
-void Dict::try_set(std::string const &Key, std::string const &value)
+void Dict::try_set(std::string const &Key, std::string const &value, bool enforce = false)
 {
 	std::lock_guard<std::mutex> lock(DictMutex);
+	if (CheckKey(Key)) {
+		if (!CheckString(Key)) {
+			std::cerr << "Key: " << Key << "; value: " << value << " already defined by a different type. \n";
+			throw std::runtime_error("Error reading key: a key cannot be defined by multiple types.\n");
+		} else {
+			if (GetEnforce(Key)) {
+				return;
+			}
+		}
+	} else {
+		EnforcementMap.emplace(Key, enforce);
+	}
 	if (!CheckString(Key))
 		StringMap[Key] = value;
 }
@@ -261,6 +405,27 @@ bool Dict::CheckString(std::string const &key) const
 	return true;
 }
 
+/**
+ * @param key Value to look up
+ * @return `True` if `key` exists, `False` otherwise
+*/
+bool Dict::CheckKey(std::string const &key) const
+{
+	if (EnforcementMap.find(key) == EnforcementMap.end())
+		return false;
+	return true;
+}
+/**
+ * @param Key Value to look up
+ * @return `True` if `Key` is enforced, `False` otherwise
+ */
+bool Dict::GetEnforce(std::string const &Key) const
+{
+	if (!CheckKey(Key)) return false;
+	if (EnforcementMap.at(Key) == 1) return true;
+	return false;
+}
+
 //Printout all values from the dictionary
 void Dict::Dump() const
 {
@@ -275,6 +440,7 @@ void Dict::Dump() const
 		cout << setw(20) << std::left << i.first << ": " << i.second << endl;
 
 	//Dump Floats
+	cout << "+->Float Database" << endl;
 	cout << "+--->Size: " << DoubleMap.size() << endl;
 	cout << "+---># of Buckets: " << DoubleMap.bucket_count() << endl;
 	cout << "+--->Load Factor: " << DoubleMap.load_factor() << endl;
@@ -282,11 +448,21 @@ void Dict::Dump() const
 		cout << setw(20) << std::left << i.first << ": " << i.second << endl;
 
 	//Dump Strings
+	cout << "+->String Database" << endl;
 	cout << "+--->Size: " << StringMap.size() << endl;
 	cout << "+---># of Buckets: " << StringMap.bucket_count() << endl;
 	cout << "+--->Load Factor: " << StringMap.load_factor() << endl;
 	for (auto i : StringMap)// = StringMap.begin(); i != StringMap.end(); ++i)
 		cout << setw(20) << std::left << i.first << ": " << i.second << endl;
+
+	//Dump Enforcements
+	cout << "+->Enforcement Database" << endl;
+	cout << "+--->Size: " << EnforcementMap.size() << endl;
+	cout << "+---># of Buckets: " << EnforcementMap.bucket_count() << endl;
+	cout << "+--->Load Factor: " << EnforcementMap.load_factor() << endl;
+	for (auto i : EnforcementMap)// = EnforcementMap.begin(); i != EnforcementMap.end(); ++i)
+		if (i.second == 1) cout << i.first << ": Enforced" << endl;
+		else cout << i.first << ": Not enforced" << endl;
 }
 
 /**
@@ -367,16 +543,16 @@ static void GetValueType(bool* ValCheck, std::string const &VarVal)
  * @returns `true` on successful addition of a value to the dictionary.
  * @returns `false` if a value was not able to be added to the dictionary.
  */
-static bool StoreValue(Dict* D, std::string VarName, std::string const &VarVal, int ln, const char* Buffer, bool Debug = false)
+static bool StoreValue(Dict* D, std::string VarName, std::string const &VarVal, int ln, const char* Buffer, bool enforce = false, bool Debug = false)
 {
 	using std::cerr, std::endl;
 	bool ValCheck[3] {0,0,0}; //int, double, string;
 	GetValueType(ValCheck,VarVal);
 	if (ValCheck[2]) { //String add
-		D->add(VarName,VarVal);
+		D->set(VarName,VarVal, enforce);
 		if (Debug) cerr << "String added: " << VarName << ": " << VarVal << endl;
 	} else if (ValCheck[1]) { //(double) float add
-		try {D->add(VarName,std::stod(VarVal.c_str()));}
+		try {D->set(VarName,std::stod(VarVal.c_str()), enforce);}
 		catch (const std::invalid_argument &e) {
 			cerr << "Failed to parse double " << VarVal << " on line " << ln << ":" << endl;
 			cerr << Buffer << endl;
@@ -387,7 +563,7 @@ static bool StoreValue(Dict* D, std::string VarName, std::string const &VarVal, 
 		}
 		if (Debug) cerr << "Float added: " << VarName << ": " << VarVal << endl;
 	} else if (ValCheck[0]) { //int add
-		try {D->add(VarName,std::stoi(VarVal.c_str()));}
+		try {D->set(VarName,std::stoi(VarVal.c_str()), enforce);}
 		catch (const std::invalid_argument &e) {
 			cerr << "Failed to parse int " << VarVal << " on line " << ln << ":" << endl;
 			cerr << Buffer << endl;
@@ -411,28 +587,20 @@ static bool StoreValue(Dict* D, std::string VarName, std::string const &VarVal, 
  * @returns `true` if enforced value is satisfied (or has been added to dictionary)
  * @returns `false` if enforcement is violated by a prior definition
  */
-static bool ValueEnforcer(const char* filename, Dict* D, int &siter, std::string &VarVal, std::string &LineData) {
+static bool ValueEnforcer(const char* filename, Dict* D, int &siter, std::string &VarVal, std::string &LineData, bool Debug = false) {
 	siter++;
 	std::string Enforcer = VarVal;
 	std::string EnforceVal;
-	if (D->CheckString(Enforcer)) { //If enforcing a value, check if it is identical
-		while (LineData[siter] != '\n' && LineData[siter] != '\t' && LineData[siter] != '#' && LineData[siter] != '\0' && LineData[siter] != ' ') {
-			EnforceVal += LineData[siter];
-			siter++;
+	if (D->CheckKey(Enforcer)) {
+		if (D->GetEnforce(Enforcer)) {
+			std::cerr << "Warning: enforced value set twice\n";
 		}
-		if (EnforceVal.compare(D->GetString(Enforcer)) != 0) {
-			std::cerr << "Error enforcing " << Enforcer << " in filename " << filename; 
-			std::cerr << ": value mismatch (" << EnforceVal << " vs " << D->GetString(Enforcer) << ")" << std::endl;
-			return false;
-		}
-	} else {
-		while (LineData[siter] != '\n' && LineData[siter] != '\t' && LineData[siter] != '#' && LineData[siter] != '\0' && LineData[siter] != ' ') {
-			EnforceVal += LineData[siter];
-			siter++;
-		}
-		D->add(Enforcer,EnforceVal);
 	}
-	return true;
+	while (LineData[siter] != '\n' && LineData[siter] != '\t' && LineData[siter] != '#' && LineData[siter] != '\0' && LineData[siter] != ' ') {
+		EnforceVal += LineData[siter];
+		siter++;
+	}
+	return StoreValue(D, Enforcer, EnforceVal, -1, LineData.c_str(), true, Debug);
 }
 
 /**
@@ -589,7 +757,7 @@ bool ReadConfig(std::istream &f_in, Dict* D, bool Debug /*=false*/)
 		
 		//Read variable value
 		if (!SkipStringWhitespace(LineData,siter)) {
-			cerr << "Reached end of line " << ln << "while parsing variable: " << LineData << endl;
+			cerr << "Reached end of line " << ln << " while parsing variable: " << LineData << endl;
 			return false;
 		}
 		VarVal = ReadValue(LineData,siter);
