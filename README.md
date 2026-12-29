@@ -50,12 +50,13 @@ Note that the filename must not contain any spaces.
 
 ### ENFORCING A VALUE
 In tandem with `include`, there is a keyword for `enforce` so that `include`d files can be made to match certain parameters.  This is especially useful if an `include`d file only applies to certain conditions on the selected input file and any other condition will cause problems.  <br>
-Using `enforce` creates a string type object, so if you intend to enforce a `double`, it must be specified twice: once as a double, and once as an `enforce`.  The same applies to integers.  <br>
+The `enforce` keyword sets the value of a variable permanently; no future modifications may change that value. 
+Attempting to re-define the value using a second `enforce` will fail if the values are not equal. <br>
 Example: <br>
->    enforce SomeImportantProperty1 5 #this will not create an integer object <br>
+>    enforce SomeImportantProperty1 5 #creates an integer equal to 5 which cannot be changed <br>
 >    enforce SomeImportantProperty2 SomeString
 <br>
-Currently enforcement does not work as intended and does not protect against future values overwriting current values.  This is not a high priority to be fixed, however.  
+As of Commit 7c505e6, enforcement prevents values from being overwritten and generates a warning upon attempting to do so; an exception is thrown if you attempt to define the value differently using the `enforce` keyword, and an exception is thrown if you attempt to assign a different type to a previously-defined variable. 
 
 ### PRINTING A WARNING
 You may print a warning to the user using the `WARNING` keyword, which will simply print the rest of the line.  
@@ -70,7 +71,9 @@ You may read an input file by calling the `ReadConfig` function which returns `t
 
 # ADDING VALUES TO DICTIONARY
 If you want to add values to your dictionary which weren't previously defined, you may do so by using the `Dict::add` function which should automatically detect whether you are supplying a `double`, an `int`, or an `std::string`.  
-When defining a custom value to add, it is possible to specify the variable name with a space (for example: `MY VARIABLE`), however this is bad practise.  
+When defining a custom value to add, it is possible to specify the variable name with a space (for example: `MY VARIABLE`), however this is bad practice.  
+The `Dict::add` function will not overwrite a prior definition.  The `Dict::set` function will both add a variable and overwrite any prior definition, unless the value is `enforce`d. 
+When parsing an input file, the last-read definition is the value which is set at the end of `ReadConfig`. 
 
 # READING VALUES FROM DICTIONARY
 To return a value from the dictionary object, simply call either `Dict::GetDouble`, `Dict::GetInt`, or `Dict::GetString` (depending on what you are trying to get).  
