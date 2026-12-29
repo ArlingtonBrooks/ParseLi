@@ -1,6 +1,13 @@
 # ParseLi
 ParseLi is a library for parsing "input files".  These input files can be theoretically for anything, or you can leave the input file blank and specify variables using a dictionary object.  An input file is loaded using the provided ReadConfig() function.  
 
+# GUIDELINES FOR AI-ASSISTED CODE SUBMISSION
+All AI-assisted code submissions must: 
+1) make changes on a dedicated branch
+2) commit AI-generated or AI-modified code separately from manual review or edits. Each commit containing AI-generated or AI-modified code must include the prompt used in the commit message or accompanying documentation. These commits may be non-functional intermediate states.
+3) make a separate commit for subsequent manual review changes or edits.
+This process is intended to make the use of AI in a submission transparent and to clarify that the submitting author is responsible for reviewing and verifying the final contribution.
+
 ### EXAMPLE INPUT FILE
 In the top level directory is a working example input file `Example.in`. 
 
